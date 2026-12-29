@@ -1,0 +1,83 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src blob: data:; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'unsafe-inline'; worker-src blob:; font-src blob: data:; img-src blob: data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>PDF 小幫手</title>
+<style>
+:root{--bg:#eef2f1;--card:#fff;--ink:#1d3433;--soft:#5d7270;--line:#cfdbd8;--main:#1d6b5c;--main2:#155447;--warn:#fff3da;--warnink:#704713;--bad:#b3352a}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Microsoft JhengHei","PingFang TC","Noto Sans TC",system-ui,sans-serif}
+header{background:#143f3a;color:#fff;padding:12px 20px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}header b{font-size:21px;letter-spacing:1px}header span{color:#c4f0e1;font-size:14px}
+.wrap{max-width:1200px;margin:0 auto;padding:16px}
+.panel{background:var(--card);border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 1px 4px #1d343314}
+.panel h2{font-size:17px;margin:0 0 10px}
+button,.file,select,input{font:inherit;color:inherit}
+button,.file{display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;border:1px solid var(--line);border-radius:9px;background:#fff;padding:8px 14px;font-weight:600;min-height:42px}
+button:hover,.file:hover{background:#e4f3ee}button:disabled{opacity:.4;cursor:default;background:#fff}
+.primary,.file{background:var(--main);color:#fff;border-color:var(--main)}.primary:hover,.file:hover{background:var(--main2)}.primary:disabled{background:var(--main)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#drop{border:2px dashed #9fbab4;border-radius:12px;padding:18px;text-align:center;color:var(--soft)}#drop.on{background:#e1f3ec;border-color:var(--main)}
+#msg{background:var(--warn);color:var(--warnink);border-radius:10px;padding:10px 14px;margin-bottom:14px;min-height:44px}
+#files{margin:10px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}#files li{font-size:14px;border-radius:20px;padding:3px 12px;color:#fff}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.pg{min-width:0;background:#fff;border:2px solid transparent;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;user-select:none}
+.pg.sel{border-color:var(--main);background:#eaf6f2}.pg.drag{opacity:.35}.pg.over{outline:3px dashed var(--main);outline-offset:2px}
+.thumb{height:200px;display:flex;align-items:center;justify-content:center;background:#f4f6f6;border-radius:8px;overflow:hidden;cursor:grab}
+.thumb canvas{max-width:100%;max-height:100%;box-shadow:0 1px 4px #0003;transition:transform .2s;background:#fff}
+.thumb .wait{color:var(--soft);font-size:13px}
+.meta{display:flex;align-items:center;gap:6px;font-size:13px}.meta label{display:flex;align-items:center;gap:6px;cursor:pointer;flex:1;min-width:0}.meta input{width:20px;height:20px;accent-color:var(--main);flex:none}
+.info{font-size:13px;color:var(--soft)}.turned{color:#b4561e}.tag{display:inline-block;width:12px;height:12px;border-radius:50%;flex:none}.name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.no{font-weight:700;color:var(--main2);flex:none}
+.tools{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.tools button{min-width:0;padding:2px 0;min-height:40px;font-size:20px;line-height:1}
+.tools .del{color:var(--bad)}
+.empty{text-align:center;color:var(--soft);padding:30px 10px}
+label.inline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+input[type=text],input[type=number],select{border:1px solid #b5c8c4;border-radius:8px;padding:8px 10px;min-height:42px;background:#fff}
+input[type=text]{width:min(320px,100%)}input[type=number]{width:80px}
+small,.hint{color:var(--soft);font-size:14px}
+details{font-size:13px;color:var(--soft)}pre{white-space:pre-wrap;max-height:200px;overflow:auto}
+.sticky{position:sticky;top:0;z-index:5}
+@media(max-width:600px){.sticky{position:static}.wrap{padding:10px}#grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.info{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.thumb{height:160px}header b{font-size:18px}.panel{padding:12px}}
+</style></head><body>
+<header><b>PDF 小幫手</b><span>● 全部在這台裝置上處理，檔案不會傳到網路</span></header>
+<div class="wrap">
+<div id="msg" role="status">正在準備工具…如果一直停在這裡，請改用新版的 Chrome、Edge 或 Safari 開啟。</div>
+
+<div class="panel"><h2>1　放入 PDF</h2>
+<div id="drop"><p style="margin:0 0 10px">把 PDF 拖進這個框，或按下面的按鈕選檔（可以一次選好幾份）</p>
+<label class="file" id="choose">＋ 選擇 PDF 檔案<input id="file" type="file" accept=".pdf,application/pdf" multiple hidden></label></div>
+<ul id="files"></ul></div>
+
+<div class="panel sticky" id="bar"><h2 style="margin-bottom:6px">2　整理頁面</h2>
+<div class="row">
+<button id="all">全選</button><button id="none">全部取消</button>
+<span class="hint" id="count">還沒有頁面</span>
+</div>
+<div class="row" style="margin-top:8px">
+<span class="hint">勾選的頁：</span>
+<button id="rl" title="向左轉 90 度">↺ 向左轉 90°</button><button id="rr" title="向右轉 90 度">↻ 向右轉 90°</button><button id="r180">轉 180°</button><button id="r0">恢復原方向</button><button id="del" style="color:var(--bad)">✕ 刪除</button>
+<button id="undo">↶ 復原刪除</button><button id="clear">全部清空</button>
+</div>
+<div class="row" style="margin-top:8px">
+<span class="hint">勾選的頁一起移：</span>
+<button id="mfirst">⏮ 移到最前</button><button id="mup">◀ 往前一格</button><button id="mdown">往後一格 ▶</button><button id="mlast">移到最後 ⏭</button>
+<label class="inline">移到第 <input type="number" id="mpos" min="1" value="1"> 頁前面</label><button id="mto">移動</button>
+</div>
+</div>
+
+<div class="panel"><p class="hint" style="margin:0 0 12px">換順序：先勾選要搬的頁（可以勾很多頁），再按上面的移動按鈕；或直接拖曳，拖已勾選的頁時，勾選的整群會一起搬。單一頁也可以按每頁下方的 ◀ ▶。轉方向：每按一次轉 90°，按兩次＝180°、三次＝270°、四次＝轉回原方向（360°）。每頁下方會顯示紙張大小和目前轉了幾度。</p><div id="grid"><div class="empty">放入 PDF 之後，每一頁會排在這裡。</div></div></div>
+
+<div class="panel"><h2>3　存成新檔</h2>
+<label class="inline">新檔名稱 <input type="text" id="outname" value="整理好的文件"><span class="hint">（不用打 .pdf）</span></label>
+<div class="row" style="margin-top:12px">
+<button class="primary" id="saveall">合併成一份下載（全部頁面）</button>
+<button class="primary" id="savesel">只下載勾選的頁</button>
+</div>
+<div class="row" style="margin-top:12px">
+<label class="inline">拆成多份：<select id="mode"><option value="1">每一頁一個檔</option><option value="n">每幾頁一份</option><option value="src">照原本的檔案分開</option></select></label>
+<label class="inline" id="nbox" hidden>每 <input type="number" id="n" min="1" value="2"> 頁</label>
+<button class="primary" id="split">拆分下載（壓縮檔）</button>
+</div>
+<p class="hint">原本的檔案不會被改動，下載的都是新檔。新檔會存到瀏覽器的「下載」資料夾，公務文件請確認存放位置符合規定。<br>注意：新檔不保留原檔的書籤目錄、表單欄位和電子簽章；有密碼保護的 PDF 不能處理。</p>
+<details><summary>使用的開源元件與授權</summary><pre>NOTICES</pre></details>
+</div>
+</div>
+<script>const assets=/*DATA*/;</script><script type="module">/*APP*/</script>
+</body></html>

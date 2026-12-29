@@ -1,0 +1,10 @@
+{
+  "name": "pdf-helper-desktop",
+  "productName": "PDF小幫手",
+  "version": "1.0.0",
+  "description": "PDF小幫手桌面版（離線合併、拆頁、刪頁、排序、轉向）",
+  "main": "main.js",
+  "private": true,
+  "author": "TAR",
+  "license": "UNLICENSED"
+}
